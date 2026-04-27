@@ -84,20 +84,45 @@ Steps:
 
 Render free Postgres expires after 90 days; switch to a paid plan to keep data permanently.
 
-## Going live with M-Pesa
+## Receiving real M-Pesa payments (STK push)
 
-The app uses a clean abstraction in `artifacts/api-server/src/lib/payments.ts`:
+The Safaricom Daraja STK push integration is **already wired in**. To start receiving live deposits you edit ONE file on GitHub and add a few secrets on Render.
 
-- `scheduleDepositCompletion(transaction)` and `scheduleWithdrawCompletion(transaction)` are no-ops in production-with-credentials, so the transaction stays `pending` until the real M-Pesa callback marks it `completed`.
-- `isLiveMpesaConfigured()` returns `true` when `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET` and `MPESA_SHORTCODE` are all set.
+### 1. Edit one file on GitHub
 
-To go live:
+Open **[`artifacts/api-server/src/config/mpesa.ts`](./artifacts/api-server/src/config/mpesa.ts)** and set your Till number:
 
-1. Set the M-Pesa env vars on Render (uncomment the block in `render.yaml`).
-2. Replace the body of the deposit-initiate route in `artifacts/api-server/src/routes/wallet.ts` with a Daraja `STKPush` request, persist the `CheckoutRequestID` in `transactions.reference`, and respond with the still-`pending` transaction.
-3. Add a `POST /api/wallet/mpesa/callback` route that finds the transaction by `CheckoutRequestID` and updates `status` + `balance` based on the M-Pesa result.
+```ts
+export const MPESA_CONFIG = {
+  tillNumber: "5076432",   // ← put YOUR Till (BuyGoods) number here
+  accountReference: "BETFITY",
+  transactionDesc: "Deposit to BETFITY",
+  type: "till",            // or "paybill" if you have a Paybill instead
+};
+```
 
-The frontend's polling loader, the wallet UI, the transaction history, and the bet flow do not need to change — they already model the real-world async payment lifecycle.
+Commit, push — that's the only code change required.
+
+### 2. Add the secrets on Render
+
+In **Render → your service → Environment**, add:
+
+| Variable | Where to get it |
+| --- | --- |
+| `MPESA_CONSUMER_KEY` | https://developer.safaricom.co.ke → My Apps |
+| `MPESA_CONSUMER_SECRET` | same place |
+| `MPESA_PASSKEY` | emailed by Safaricom when your Till is approved for "Lipa Na M-Pesa Online" |
+| `MPESA_HEAD_OFFICE` | (Till only) the Head Office number that owns the Till. Skip for Paybill. |
+| `MPESA_ENV` | `sandbox` while testing, then `production` when you go live |
+| `PUBLIC_BASE_URL` | e.g. `https://betfity.onrender.com` (used to build the callback URL Safaricom posts to) |
+
+Redeploy. From now on, when a logged-in user picks **M-Pesa** in the deposit dialog, Daraja sends a real STK prompt to their phone; once they enter their PIN, Safaricom posts back to `/api/wallet/mpesa/callback`, the transaction flips to `completed`, and the user's wallet is credited.
+
+If any of those env vars (or the Till number) are missing, the app automatically falls back to the built-in 6-second demo loader so you can keep developing without breaking the UI.
+
+### Note on withdrawals
+
+Outgoing M-Pesa payouts use the **B2C API**, which requires a separate "Bulk Disbursement" approval from Safaricom plus an encrypted security credential. The withdraw flow is intentionally left on the demo loader. Once you have B2C access, replace `scheduleWithdrawCompletion` in `artifacts/api-server/src/lib/payments.ts` with a Daraja `b2c/v1/paymentrequest` call — the rest of the app stays the same.
 
 ## Tech
 

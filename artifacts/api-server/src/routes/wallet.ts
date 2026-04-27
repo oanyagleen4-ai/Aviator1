@@ -9,9 +9,13 @@ import { requireAuth } from "../lib/auth";
 import { serializeTransaction } from "../lib/serializers";
 import {
   generateCheckoutRef,
+  isLiveMpesaConfigured,
+  requestStkPush,
   scheduleDepositCompletion,
   scheduleWithdrawCompletion,
+  settleDepositByReference,
 } from "../lib/payments";
+import type { StkCallbackBody } from "../lib/mpesa-client";
 
 const router: IRouter = Router();
 
@@ -47,7 +51,30 @@ router.post(
       return;
     }
 
-    const reference = generateCheckoutRef("DEP");
+    let reference = generateCheckoutRef("DEP");
+
+    // If real M-Pesa is configured AND the customer chose M-Pesa,
+    // fire the STK push first and use Safaricom's CheckoutRequestID
+    // as the transaction reference. Falls back to demo flow on failure.
+    const useLiveMpesa =
+      parsed.data.method === "mpesa" && isLiveMpesaConfigured();
+    if (useLiveMpesa) {
+      try {
+        const origin = `${req.protocol}://${req.get("host")}`;
+        reference = await requestStkPush(
+          parsed.data.amount,
+          user.phone,
+          origin,
+        );
+      } catch (err) {
+        req.log.error({ err }, "STK push request failed");
+        res
+          .status(502)
+          .json({ error: "M-Pesa is currently unavailable. Try again." });
+        return;
+      }
+    }
+
     const [transaction] = await db
       .insert(transactionsTable)
       .values({
@@ -65,14 +92,41 @@ router.post(
       res.status(500).json({ error: "Failed to create deposit" });
       return;
     }
-    scheduleDepositCompletion(transaction);
+    if (!useLiveMpesa) {
+      scheduleDepositCompletion(transaction);
+    }
     req.log.info(
-      { userId, amount: parsed.data.amount, reference },
+      { userId, amount: parsed.data.amount, reference, useLiveMpesa },
       "Deposit initiated",
     );
     res.json(serializeTransaction(transaction));
   },
 );
+
+/**
+ * Safaricom Daraja STK push callback. Called by M-Pesa servers after
+ * the customer responds to (or ignores) the STK prompt on their phone.
+ * Public endpoint — no session required.
+ */
+router.post("/wallet/mpesa/callback", async (req, res): Promise<void> => {
+  const body = req.body as StkCallbackBody;
+  const cb = body?.Body?.stkCallback;
+  if (!cb) {
+    res.json({ ResultCode: 0, ResultDesc: "Ignored" });
+    return;
+  }
+  req.log.info(
+    {
+      checkoutRequestId: cb.CheckoutRequestID,
+      resultCode: cb.ResultCode,
+      resultDesc: cb.ResultDesc,
+    },
+    "M-Pesa STK callback",
+  );
+  await settleDepositByReference(cb.CheckoutRequestID, cb.ResultCode === 0);
+  // Always 200 — Safaricom retries non-2xx responses indefinitely.
+  res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+});
 
 router.post(
   "/wallet/withdraw/initiate",

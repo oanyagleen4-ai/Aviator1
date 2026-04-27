@@ -1,14 +1,16 @@
 /**
- * Payment provider stub.
+ * Payment provider.
  *
- * In demo mode (no STK_PUSH credentials set) this simulates an M-Pesa STK push
- * by returning a fake checkout id immediately, then resolving the transaction
- * to "completed" after a short delay so the frontend's loader behaves exactly
- * the way it will when real credentials are wired up.
+ * - When real M-Pesa credentials are configured (see config/mpesa.ts),
+ *   `requestStkPush` actually calls the Daraja API and the transaction
+ *   is finalised when Safaricom POSTs to /api/wallet/mpesa/callback.
  *
- * To go live, set MPESA_CONSUMER_KEY / MPESA_CONSUMER_SECRET / MPESA_SHORTCODE
- * env vars and replace `simulateStkPush` with a real Daraja API call. Nothing
- * else in the app needs to change — the polling/callback flow is the same.
+ * - Otherwise we run a demo flow that simulates the STK push delay so
+ *   the UI behaviour is identical and the rest of the app keeps working.
+ *
+ * Withdrawals still use the demo flow — going live with M-Pesa B2C
+ * requires Safaricom's separate "Bulk Disbursement" approval and an
+ * encrypted security credential which is out of scope here.
  */
 import { eq } from "drizzle-orm";
 import {
@@ -18,10 +20,11 @@ import {
   type Transaction,
 } from "@workspace/db";
 import { logger } from "./logger";
+import { MPESA_CONFIG } from "../config/mpesa";
+import { stkPush } from "./mpesa-client";
 
 const DEMO_DEPOSIT_DELAY_MS = 6000;
 const DEMO_WITHDRAW_DELAY_MS = 8000;
-const DEMO_FAILURE_RATE = 0;
 
 export function generateCheckoutRef(prefix: string): string {
   const r = Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -31,10 +34,35 @@ export function generateCheckoutRef(prefix: string): string {
 
 export function isLiveMpesaConfigured(): boolean {
   return Boolean(
-    process.env["MPESA_CONSUMER_KEY"] &&
+    MPESA_CONFIG.tillNumber &&
+      process.env["MPESA_CONSUMER_KEY"] &&
       process.env["MPESA_CONSUMER_SECRET"] &&
-      process.env["MPESA_SHORTCODE"],
+      process.env["MPESA_PASSKEY"],
   );
+}
+
+function buildCallbackUrl(reqOrigin?: string): string {
+  const base =
+    process.env["PUBLIC_BASE_URL"]?.replace(/\/$/, "") ??
+    reqOrigin?.replace(/\/$/, "");
+  if (!base) {
+    throw new Error(
+      "PUBLIC_BASE_URL not set and request origin unavailable; " +
+        "Safaricom callback URL cannot be built.",
+    );
+  }
+  return `${base}/api/wallet/mpesa/callback`;
+}
+
+/** Fire the real STK push. Returns the Daraja CheckoutRequestID. */
+export async function requestStkPush(
+  amount: number,
+  phone: string,
+  origin: string,
+): Promise<string> {
+  const callbackUrl = buildCallbackUrl(origin);
+  const result = await stkPush({ amount, phone, callbackUrl });
+  return result.CheckoutRequestID;
 }
 
 async function completeDeposit(transactionId: number): Promise<void> {
@@ -63,7 +91,7 @@ async function completeDeposit(transactionId: number): Promise<void> {
       .set({ status: "completed", balanceAfter: newBalance })
       .where(eq(transactionsTable.id, transactionId));
   });
-  logger.info({ transactionId }, "Demo deposit completed");
+  logger.info({ transactionId }, "Deposit completed");
 }
 
 async function failDeposit(transactionId: number): Promise<void> {
@@ -71,16 +99,15 @@ async function failDeposit(transactionId: number): Promise<void> {
     .update(transactionsTable)
     .set({ status: "failed" })
     .where(eq(transactionsTable.id, transactionId));
-  logger.info({ transactionId }, "Demo deposit failed");
+  logger.info({ transactionId }, "Deposit failed");
 }
 
 async function completeWithdraw(transactionId: number): Promise<void> {
-  // Funds were already debited when the request was initiated.
   await db
     .update(transactionsTable)
     .set({ status: "completed" })
     .where(eq(transactionsTable.id, transactionId));
-  logger.info({ transactionId }, "Demo withdraw completed");
+  logger.info({ transactionId }, "Withdraw completed");
 }
 
 async function refundWithdraw(transactionId: number): Promise<void> {
@@ -109,27 +136,47 @@ async function refundWithdraw(transactionId: number): Promise<void> {
       .set({ status: "failed", balanceAfter: newBalance })
       .where(eq(transactionsTable.id, transactionId));
   });
-  logger.info({ transactionId }, "Demo withdraw failed and refunded");
+  logger.info({ transactionId }, "Withdraw failed and refunded");
+}
+
+/**
+ * Called by the Daraja callback handler when Safaricom confirms the
+ * customer accepted (ResultCode 0) or declined the STK prompt.
+ */
+export async function settleDepositByReference(
+  checkoutRequestId: string,
+  succeeded: boolean,
+): Promise<void> {
+  const [tx] = await db
+    .select()
+    .from(transactionsTable)
+    .where(eq(transactionsTable.reference, checkoutRequestId));
+  if (!tx) {
+    logger.warn({ checkoutRequestId }, "M-Pesa callback for unknown tx");
+    return;
+  }
+  if (tx.status !== "pending") return;
+  if (succeeded) {
+    await completeDeposit(tx.id);
+  } else {
+    await failDeposit(tx.id);
+  }
 }
 
 export function scheduleDepositCompletion(transaction: Transaction): void {
   if (isLiveMpesaConfigured()) return; // real callback will arrive
   setTimeout(() => {
-    if (Math.random() < DEMO_FAILURE_RATE) {
-      void failDeposit(transaction.id);
-    } else {
-      void completeDeposit(transaction.id);
-    }
+    void completeDeposit(transaction.id);
   }, DEMO_DEPOSIT_DELAY_MS);
 }
 
 export function scheduleWithdrawCompletion(transaction: Transaction): void {
-  if (isLiveMpesaConfigured()) return;
+  // Withdrawals use the demo loader regardless of M-Pesa setup —
+  // see file header for why.
   setTimeout(() => {
-    if (Math.random() < DEMO_FAILURE_RATE) {
-      void refundWithdraw(transaction.id);
-    } else {
-      void completeWithdraw(transaction.id);
-    }
+    void completeWithdraw(transaction.id);
   }, DEMO_WITHDRAW_DELAY_MS);
 }
+
+// Re-exported so an admin tool can manually mark a stuck withdrawal failed.
+export { refundWithdraw };
