@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "p0QpdMttO4pksUa5y2zNq"
+uri = "file://artifacts/betfity/src/assets/logo.png"
+type = "image"
+title = "BETFITY Aviator Logo"

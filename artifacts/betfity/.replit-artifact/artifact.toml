@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "BETFITY Aviator"
+version = "1.0.0"
+id = "artifacts/betfity"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21310
+
+[services.development]
+run = "pnpm --filter @workspace/betfity run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/betfity", "run", "build" ]
+publicDir = "artifacts/betfity/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21310"
+BASE_PATH = "/"
