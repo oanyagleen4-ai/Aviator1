@@ -3,20 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: BETFITY Aviator API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: wallet
+    description: Wallet, deposits and withdrawals
+  - name: game
+    description: Game rounds and bets
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +29,405 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Phone already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in with phone and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out the current user
+      responses:
+        "204":
+          description: No content
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get the currently authenticated user
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/change-password:
+    post:
+      operationId: changePassword
+      tags: [auth]
+      summary: Change the current user's password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordBody"
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated or wrong password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet/balance:
+    get:
+      operationId: getBalance
+      tags: [wallet]
+      summary: Get current wallet balance
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Balance"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet/deposit/initiate:
+    post:
+      operationId: initiateDeposit
+      tags: [wallet]
+      summary: Start a deposit (sends STK push in production, demo loader otherwise)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepositBody"
+      responses:
+        "200":
+          description: Pending transaction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          description: Invalid amount
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet/withdraw/initiate:
+    post:
+      operationId: initiateWithdraw
+      tags: [wallet]
+      summary: Start a withdrawal (B2C in production, demo loader otherwise)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawBody"
+      responses:
+        "200":
+          description: Pending transaction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          description: Invalid amount or insufficient balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet/transactions:
+    get:
+      operationId: listTransactions
+      tags: [wallet]
+      summary: List the user's recent transactions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet/transactions/{id}:
+    get:
+      operationId: getTransaction
+      tags: [wallet]
+      summary: Get a single transaction by id (used to poll deposit/withdrawal status)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /game/bet:
+    post:
+      operationId: placeBet
+      tags: [game]
+      summary: Place an Aviator bet (deducts amount from balance)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceBetBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bet"
+        "400":
+          description: Invalid amount or insufficient balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /game/cashout:
+    post:
+      operationId: cashout
+      tags: [game]
+      summary: Cash out an active bet at a multiplier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashoutBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bet"
+        "400":
+          description: Invalid bet or already settled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Bet not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /game/lose:
+    post:
+      operationId: loseBet
+      tags: [game]
+      summary: Mark an active bet as lost (the plane flew away)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoseBetBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bet"
+        "400":
+          description: Bet already settled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Bet not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /game/bets:
+    get:
+      operationId: listBets
+      tags: [game]
+      summary: List the user's recent bets
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bet"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /game/recent-wins:
+    get:
+      operationId: listRecentWins
+      tags: [game]
+      summary: List recent winning bets across the platform (public)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecentWin"
+
+  /game/stats:
+    get:
+      operationId: getStats
+      tags: [game]
+      summary: Public live stats (active players, biggest win today)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameStats"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +435,191 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        phone:
+          type: string
+        balance:
+          type: number
+          description: Wallet balance in KES
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, phone, balance, createdAt]
+
+    RegisterBody:
+      type: object
+      properties:
+        phone:
+          type: string
+          description: Kenyan phone number, with or without +254 prefix
+        password:
+          type: string
+          minLength: 6
+        promoCode:
+          type: ["string", "null"]
+      required: [phone, password]
+
+    LoginBody:
+      type: object
+      properties:
+        phone:
+          type: string
+        password:
+          type: string
+      required: [phone, password]
+
+    ChangePasswordBody:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 6
+      required: [currentPassword, newPassword]
+
+    Balance:
+      type: object
+      properties:
+        balance:
+          type: number
+      required: [balance]
+
+    DepositBody:
+      type: object
+      properties:
+        amount:
+          type: number
+          minimum: 10
+        method:
+          type: string
+          enum: [mpesa, airtel, card]
+      required: [amount, method]
+
+    WithdrawBody:
+      type: object
+      properties:
+        amount:
+          type: number
+          minimum: 50
+        method:
+          type: string
+          enum: [mpesa, airtel]
+      required: [amount, method]
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [deposit, withdraw, bet, win, bonus]
+        amount:
+          type: number
+        method:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, completed, failed]
+        balanceAfter:
+          type: number
+        reference:
+          type: ["string", "null"]
+          description: Provider reference (e.g. M-Pesa receipt)
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, type, amount, status, balanceAfter, createdAt]
+
+    PlaceBetBody:
+      type: object
+      properties:
+        amount:
+          type: number
+          minimum: 10
+      required: [amount]
+
+    CashoutBody:
+      type: object
+      properties:
+        betId:
+          type: integer
+        multiplier:
+          type: number
+          minimum: 1
+      required: [betId, multiplier]
+
+    LoseBetBody:
+      type: object
+      properties:
+        betId:
+          type: integer
+      required: [betId]
+
+    Bet:
+      type: object
+      properties:
+        id:
+          type: integer
+        amount:
+          type: number
+        multiplier:
+          type: ["number", "null"]
+        payout:
+          type: ["number", "null"]
+        status:
+          type: string
+          enum: [active, won, lost]
+        createdAt:
+          type: string
+          format: date-time
+        settledAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [id, amount, status, createdAt]
+
+    RecentWin:
+      type: object
+      properties:
+        id:
+          type: integer
+        phoneMasked:
+          type: string
+        amount:
+          type: number
+        multiplier:
+          type: number
+        payout:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, phoneMasked, amount, multiplier, payout, createdAt]
+
+    GameStats:
+      type: object
+      properties:
+        activePlayers:
+          type: integer
+        totalPlayers:
+          type: integer
+        biggestWinToday:
+          type: number
+        totalWinsToday:
+          type: integer
+      required:
+        [activePlayers, totalPlayers, biggestWinToday, totalWinsToday]

@@ -4,16 +4,27 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { Header } from "@/components/Header";
-import { GameDemo } from "@/components/GameDemo";
 import { Footer } from "@/components/Footer";
+import { AviatorGame } from "@/components/AviatorGame";
+import { RecentWinsTicker } from "@/components/RecentWinsTicker";
+import { StatsBar } from "@/components/StatsBar";
+import { PromoBanner } from "@/components/PromoBanner";
+import { AuthProvider } from "@/context/AuthContext";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, refetchOnWindowFocus: false },
+  },
+});
 
 function Home() {
   return (
     <div className="min-h-screen w-full flex flex-col bg-background font-sans dark">
       <Header />
-      <GameDemo />
+      <RecentWinsTicker />
+      <PromoBanner />
+      <StatsBar />
+      <AviatorGame />
       <Footer />
     </div>
   );
@@ -31,12 +42,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
