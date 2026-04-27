@@ -18,6 +18,7 @@ export interface AuthUser {
   id: number;
   phone: string;
   balance: number;
+  isAdmin: boolean;
   createdAt: string;
 }
 

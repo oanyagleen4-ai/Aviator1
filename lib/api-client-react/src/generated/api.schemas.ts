@@ -18,6 +18,7 @@ export interface AuthUser {
   phone: string;
   /** Wallet balance in KES */
   balance: number;
+  isAdmin: boolean;
   createdAt: string;
 }
 
@@ -161,3 +162,77 @@ export interface GameStats {
   biggestWinToday: number;
   totalWinsToday: number;
 }
+
+export interface AdminOverview {
+  totalUsers: number;
+  totalDepositsCount: number;
+  totalDepositsAmount: number;
+  totalWithdrawalsCount: number;
+  totalWithdrawalsAmount: number;
+  pendingWithdrawals: number;
+  totalBets: number;
+  totalWagered: number;
+  totalPaidOut: number;
+  /** totalWagered - totalPaidOut, in KES */
+  houseEdge: number;
+}
+
+export interface AdminUser {
+  id: number;
+  phone: string;
+  balance: number;
+  createdAt: string;
+  totalDeposited: number;
+  totalWithdrawn: number;
+  betsPlaced: number;
+}
+
+export interface AdminTransaction {
+  id: number;
+  userId: number;
+  userPhone: string;
+  type: string;
+  amount: number;
+  /** @nullable */
+  method?: string | null;
+  status: string;
+  balanceAfter: number;
+  /** @nullable */
+  reference?: string | null;
+  createdAt: string;
+}
+
+export interface AdminBet {
+  id: number;
+  userId: number;
+  userPhone: string;
+  amount: number;
+  /** @nullable */
+  multiplier?: number | null;
+  /** @nullable */
+  payout?: number | null;
+  status: string;
+  createdAt: string;
+}
+
+export type ListAdminTransactionsParams = {
+  status?: ListAdminTransactionsStatus;
+  type?: ListAdminTransactionsType;
+};
+
+export type ListAdminTransactionsStatus =
+  (typeof ListAdminTransactionsStatus)[keyof typeof ListAdminTransactionsStatus];
+
+export const ListAdminTransactionsStatus = {
+  pending: "pending",
+  completed: "completed",
+  failed: "failed",
+} as const;
+
+export type ListAdminTransactionsType =
+  (typeof ListAdminTransactionsType)[keyof typeof ListAdminTransactionsType];
+
+export const ListAdminTransactionsType = {
+  deposit: "deposit",
+  withdraw: "withdraw",
+} as const;

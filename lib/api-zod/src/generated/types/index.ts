@@ -6,6 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./adminBet";
+export * from "./adminOverview";
+export * from "./adminTransaction";
+export * from "./adminUser";
 export * from "./authUser";
 export * from "./balance";
 export * from "./bet";
@@ -17,6 +21,9 @@ export * from "./depositBodyMethod";
 export * from "./errorResponse";
 export * from "./gameStats";
 export * from "./healthStatus";
+export * from "./listAdminTransactionsParams";
+export * from "./listAdminTransactionsStatus";
+export * from "./listAdminTransactionsType";
 export * from "./loginBody";
 export * from "./loseBetBody";
 export * from "./placeBetBody";

@@ -120,7 +120,18 @@ Redeploy. From now on, when a logged-in user picks **M-Pesa** in the deposit dia
 
 If any of those env vars (or the Till number) are missing, the app automatically falls back to the built-in 6-second demo loader so you can keep developing without breaking the UI.
 
-### Note on withdrawals
+## Admin panel
+
+A full operator dashboard lives at **`/admin`** on the same domain (e.g. `https://betfity.onrender.com/admin`). It shows:
+
+- Live KPIs: total users, total deposits / withdrawals, pending withdrawals, total wagered vs paid out, house P&L.
+- Users table with each customer's lifetime deposits, withdrawals and bet count.
+- Transactions table with one-click **Approve** / **Reject** buttons for pending withdrawals (Reject auto-refunds the user's wallet).
+- Bets table with stake, multiplier, payout and outcome.
+
+Access is gated by a single env var. Set `ADMIN_PHONE` on Render to your own phone number — any of `0712345678`, `+254712345678` or `254712345678` work, the server normalises them. Then register/log in with that phone and visit `/admin`. Anyone else who tries the URL gets an "Access denied" screen and the API returns `403`.
+
+## Note on withdrawals
 
 Outgoing M-Pesa payouts use the **B2C API**, which requires a separate "Bulk Disbursement" approval from Safaricom plus an encrypted security credential. The withdraw flow is intentionally left on the demo loader. Once you have B2C access, replace `scheduleWithdrawCompletion` in `artifacts/api-server/src/lib/payments.ts` with a Daraja `b2c/v1/paymentrequest` call — the rest of the app stays the same.
 

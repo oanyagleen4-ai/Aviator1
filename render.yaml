@@ -26,6 +26,10 @@ services:
         generateValue: true
       - key: PORT
         value: 10000
+      # Set this to YOUR phone number (any Kenyan format) to grant yourself
+      # access to /admin on the deployed site.
+      - key: ADMIN_PHONE
+        sync: false
       # Uncomment and set to enable real M-Pesa STK push
       # - key: MPESA_CONSUMER_KEY
       #   sync: false

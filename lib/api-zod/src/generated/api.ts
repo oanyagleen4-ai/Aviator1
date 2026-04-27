@@ -39,6 +39,7 @@ export const LoginResponse = zod.object({
   id: zod.number(),
   phone: zod.string(),
   balance: zod.number().describe("Wallet balance in KES"),
+  isAdmin: zod.boolean(),
   createdAt: zod.coerce.date(),
 });
 
@@ -49,6 +50,7 @@ export const GetMeResponse = zod.object({
   id: zod.number(),
   phone: zod.string(),
   balance: zod.number().describe("Wallet balance in KES"),
+  isAdmin: zod.boolean(),
   createdAt: zod.coerce.date(),
 });
 
@@ -247,3 +249,112 @@ export const GetStatsResponse = zod.object({
   biggestWinToday: zod.number(),
   totalWinsToday: zod.number(),
 });
+
+/**
+ * @summary Aggregate platform stats for the admin dashboard
+ */
+export const GetAdminOverviewResponse = zod.object({
+  totalUsers: zod.number(),
+  totalDepositsCount: zod.number(),
+  totalDepositsAmount: zod.number(),
+  totalWithdrawalsCount: zod.number(),
+  totalWithdrawalsAmount: zod.number(),
+  pendingWithdrawals: zod.number(),
+  totalBets: zod.number(),
+  totalWagered: zod.number(),
+  totalPaidOut: zod.number(),
+  houseEdge: zod.number().describe("totalWagered - totalPaidOut, in KES"),
+});
+
+/**
+ * @summary List all users
+ */
+export const ListAdminUsersResponseItem = zod.object({
+  id: zod.number(),
+  phone: zod.string(),
+  balance: zod.number(),
+  createdAt: zod.coerce.date(),
+  totalDeposited: zod.number(),
+  totalWithdrawn: zod.number(),
+  betsPlaced: zod.number(),
+});
+export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem);
+
+/**
+ * @summary List recent transactions across all users
+ */
+export const ListAdminTransactionsQueryParams = zod.object({
+  status: zod.enum(["pending", "completed", "failed"]).optional(),
+  type: zod.enum(["deposit", "withdraw"]).optional(),
+});
+
+export const ListAdminTransactionsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  userPhone: zod.string(),
+  type: zod.string(),
+  amount: zod.number(),
+  method: zod.string().nullish(),
+  status: zod.string(),
+  balanceAfter: zod.number(),
+  reference: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAdminTransactionsResponse = zod.array(
+  ListAdminTransactionsResponseItem,
+);
+
+/**
+ * @summary Manually mark a pending withdrawal as completed (paid out)
+ */
+export const AdminApproveTransactionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminApproveTransactionResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  userPhone: zod.string(),
+  type: zod.string(),
+  amount: zod.number(),
+  method: zod.string().nullish(),
+  status: zod.string(),
+  balanceAfter: zod.number(),
+  reference: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Reject a pending withdrawal and refund the user
+ */
+export const AdminRejectTransactionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminRejectTransactionResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  userPhone: zod.string(),
+  type: zod.string(),
+  amount: zod.number(),
+  method: zod.string().nullish(),
+  status: zod.string(),
+  balanceAfter: zod.number(),
+  reference: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List recent bets across all users
+ */
+export const ListAdminBetsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  userPhone: zod.string(),
+  amount: zod.number(),
+  multiplier: zod.number().nullish(),
+  payout: zod.number().nullish(),
+  status: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAdminBetsResponse = zod.array(ListAdminBetsResponseItem);

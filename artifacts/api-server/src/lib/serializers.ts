@@ -1,10 +1,12 @@
 import type { User, Transaction, Bet } from "@workspace/db";
+import { isAdminPhone } from "./auth";
 
 export function serializeUser(user: User) {
   return {
     id: user.id,
     phone: user.phone,
     balance: Number(user.balance),
+    isAdmin: isAdminPhone(user.phone),
     createdAt: user.createdAt.toISOString(),
   };
 }

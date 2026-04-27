@@ -43,6 +43,36 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   next();
 };
 
+/**
+ * Returns true if the given phone matches the admin phone configured via the
+ * `ADMIN_PHONE` env var. The env var is normalised the same way user phones
+ * are, so "0712345678", "+254712345678" and "254712345678" all work.
+ */
+export function isAdminPhone(phone: string | undefined | null): boolean {
+  const adminEnv = process.env["ADMIN_PHONE"];
+  if (!adminEnv || !phone) return false;
+  return normalizePhone(adminEnv) === phone;
+}
+
+export const requireAdmin: RequestHandler = async (req, res, next) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+  // Lazy import to avoid a cycle; this file is small enough to do it inline.
+  const { db, usersTable } = await import("@workspace/db");
+  const { eq } = await import("drizzle-orm");
+  const [user] = await db
+    .select({ phone: usersTable.phone })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.session.userId));
+  if (!user || !isAdminPhone(user.phone)) {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+  next();
+};
+
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
 }

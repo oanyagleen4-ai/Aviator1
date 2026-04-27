@@ -16,6 +16,8 @@ tags:
     description: Wallet, deposits and withdrawals
   - name: game
     description: Game rounds and bets
+  - name: admin
+    description: Admin-only operations
 paths:
   /healthz:
     get:
@@ -428,6 +430,169 @@ paths:
               schema:
                 $ref: "#/components/schemas/GameStats"
 
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: Aggregate platform stats for the admin dashboard
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List all users
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/transactions:
+    get:
+      operationId: listAdminTransactions
+      tags: [admin]
+      summary: List recent transactions across all users
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: [pending, completed, failed]
+        - in: query
+          name: type
+          required: false
+          schema:
+            type: string
+            enum: [deposit, withdraw]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminTransaction"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/transactions/{id}/approve:
+    post:
+      operationId: adminApproveTransaction
+      tags: [admin]
+      summary: Manually mark a pending withdrawal as completed (paid out)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTransaction"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/transactions/{id}/reject:
+    post:
+      operationId: adminRejectTransaction
+      tags: [admin]
+      summary: Reject a pending withdrawal and refund the user
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTransaction"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/bets:
+    get:
+      operationId: listAdminBets
+      tags: [admin]
+      summary: List recent bets across all users
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminBet"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -454,10 +619,12 @@ components:
         balance:
           type: number
           description: Wallet balance in KES
+        isAdmin:
+          type: boolean
         createdAt:
           type: string
           format: date-time
-      required: [id, phone, balance, createdAt]
+      required: [id, phone, balance, isAdmin, createdAt]
 
     RegisterBody:
       type: object
@@ -623,3 +790,122 @@ components:
           type: integer
       required:
         [activePlayers, totalPlayers, biggestWinToday, totalWinsToday]
+
+    AdminOverview:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        totalDepositsCount:
+          type: integer
+        totalDepositsAmount:
+          type: number
+        totalWithdrawalsCount:
+          type: integer
+        totalWithdrawalsAmount:
+          type: number
+        pendingWithdrawals:
+          type: integer
+        totalBets:
+          type: integer
+        totalWagered:
+          type: number
+        totalPaidOut:
+          type: number
+        houseEdge:
+          type: number
+          description: totalWagered - totalPaidOut, in KES
+      required:
+        - totalUsers
+        - totalDepositsCount
+        - totalDepositsAmount
+        - totalWithdrawalsCount
+        - totalWithdrawalsAmount
+        - pendingWithdrawals
+        - totalBets
+        - totalWagered
+        - totalPaidOut
+        - houseEdge
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        phone:
+          type: string
+        balance:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        totalDeposited:
+          type: number
+        totalWithdrawn:
+          type: number
+        betsPlaced:
+          type: integer
+      required:
+        - id
+        - phone
+        - balance
+        - createdAt
+        - totalDeposited
+        - totalWithdrawn
+        - betsPlaced
+
+    AdminTransaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        userPhone:
+          type: string
+        type:
+          type: string
+        amount:
+          type: number
+        method:
+          type: ["string", "null"]
+        status:
+          type: string
+        balanceAfter:
+          type: number
+        reference:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - userPhone
+        - type
+        - amount
+        - status
+        - balanceAfter
+        - createdAt
+
+    AdminBet:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        userPhone:
+          type: string
+        amount:
+          type: number
+        multiplier:
+          type: ["number", "null"]
+        payout:
+          type: ["number", "null"]
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, userPhone, amount, status, createdAt]

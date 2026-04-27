@@ -21,6 +21,7 @@ Dark theme: `#201f1f` / `#1a1d29`, green CTAs `#4CAF50`.
 - **Wallet**: deposit/withdraw create a `pending` transaction with a `DEP-…`/`WD-…` reference. `artifacts/api-server/src/lib/payments.ts` simulates the M-Pesa delay (deposit 6s, withdraw 8s) when `isLiveMpesaConfigured()` is false. Frontend polls `GET /api/wallet/transactions/:id` every 1.5s and shows STK-push-style pending UI.
 - **Game**: `/api/game/bet` debits, `/api/game/cashout` credits `amount × multiplier`, `/api/game/lose` marks the active bet lost on crash. All movements recorded as transactions.
 - **Live UI**: `/api/game/recent-wins` (masked phones), `/api/game/stats` (active/total players + biggest win today).
+- **Admin panel**: `/admin` route in the frontend, `/api/admin/*` on the server. Gated by `ADMIN_PHONE` env var (matched against the logged-in user's normalised phone). Shows overview KPIs, users, transactions (with approve/reject for pending withdrawals — reject refunds the user), and bets.
 
 ## Key Commands
 

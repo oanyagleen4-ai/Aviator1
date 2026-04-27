@@ -11,5 +11,6 @@ export interface AuthUser {
   phone: string;
   /** Wallet balance in KES */
   balance: number;
+  isAdmin: boolean;
   createdAt: Date;
 }
